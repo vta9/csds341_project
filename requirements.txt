@@ -1,0 +1,22 @@
+
+# Database connectivity
+psycopg2-binary
+SQLAlchemy
+
+# Data processing
+pandas
+numpy
+
+# Machine learning
+scikit-learn
+
+# Jupyter Notebook
+jupyter
+ipykernel
+
+# Visualization
+matplotlib
+seaborn
+
+# Environment configuration
+python-dotenv
