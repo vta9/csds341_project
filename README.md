@@ -119,7 +119,7 @@ Create a database for the project:
 CREATE DATABASE ml_quality_db;
 ```
 
-Configure the database connection parameters in `backend/database.py` or through environment variables.
+Configure the database connection parameters in your own `.env` file. Make a copy of the env-example. 
 
 Example configuration:
 
