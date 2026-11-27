@@ -20,6 +20,7 @@ from sqlalchemy import text
 from backend.database import SessionLocal
 
 
+
 def evaluate_predictions(
     y_true,
     y_pred,
@@ -27,97 +28,76 @@ def evaluate_predictions(
     positive_label=None
 ):
     """
-    Calculate classification metrics.
+    Evaluate binary or multiclass classification predictions.
 
-    y_score should contain predicted probabilities for the
-    positive class when binary classification is used.
+    Binary:
+        Accuracy, precision, recall, F1, FPR, ROC AUC.
+
+    Multiclass:
+        Accuracy, macro precision, macro recall, macro F1,
+        confusion matrix.
     """
 
-    y_true = np.asarray(y_true)
-    y_pred = np.asarray(y_pred)
-
     classes = np.unique(y_true)
+    num_classes = len(classes)
 
-    if positive_label is None:
-        positive_label = classes[-1]
+    if num_classes < 2:
+        raise ValueError("Evaluation requires at least two classes.")
 
-    if positive_label not in classes:
-        raise ValueError("Positive label is not present in y_true.")
-
-    # Overall metrics
-    accuracy = accuracy_score(y_true, y_pred)
-
-    precision = precision_score(
-        y_true,
-        y_pred,
-        average="macro",
-        zero_division=0
-    )
-
-    recall = recall_score(
-        y_true,
-        y_pred,
-        average="macro",
-        zero_division=0
-    )
-
-    f1 = f1_score(
-        y_true,
-        y_pred,
-        average="macro",
-        zero_division=0
-    )
-
-    results = {
-        "accuracy": float(accuracy),
-        "precision": float(precision),
-        "recall": float(recall),
-        "f1_score": float(f1),
-        "classes": [str(label) for label in classes]
+    # Metrics common to both classification types.
+    metrics = {
+        "accuracy": float(accuracy_score(y_true, y_pred)),
+        "precision": float(precision_score(
+            y_true, y_pred, average="macro", zero_division=0
+        )),
+        "recall": float(recall_score(
+            y_true, y_pred, average="macro", zero_division=0
+        )),
+        "f1_score": float(f1_score(
+            y_true, y_pred, average="macro", zero_division=0
+        )),
+        "confusion_matrix": confusion_matrix(
+            y_true, y_pred, labels=classes
+        ).tolist(),
+        "false_positive_rate": None,
+        "roc_auc": None
     }
 
-    # Binary classification metrics
-    if len(classes) == 2:
+    if num_classes == 2:
+        # Binary classification
+        if positive_label is None:
+            positive_label = classes[-1]
+
+        if positive_label not in classes:
+            raise ValueError(
+                f"Invalid positive label: {positive_label}. "
+                f"Available classes: {list(classes)}"
+            )
+
         negative_label = next(
-            label for label in classes
-            if label != positive_label
+            label for label in classes if label != positive_label
         )
 
-        matrix = confusion_matrix(
+        tn, fp, fn, tp = confusion_matrix(
             y_true,
             y_pred,
             labels=[negative_label, positive_label]
+        ).ravel()
+
+        metrics["false_positive_rate"] = (
+            float(fp / (fp + tn)) if (fp + tn) > 0 else 0.0
         )
-
-        tn, fp, fn, tp = matrix.ravel()
-
-        false_positive_rate = (
-            fp / (fp + tn)
-            if (fp + tn) > 0 else 0.0
-        )
-
-        results["false_positive_rate"] = float(
-            false_positive_rate
-        )
-
-        results["confusion_matrix"] = matrix.tolist()
 
         if y_score is not None:
-            results["roc_auc"] = float(
+            metrics["roc_auc"] = float(
                 roc_auc_score(
-                    y_true == positive_label,
+                    (np.asarray(y_true) == positive_label).astype(int),
                     y_score
                 )
             )
 
-    else:
-        # Multiclass confusion matrix
-        matrix = confusion_matrix(y_true, y_pred)
-        results["confusion_matrix"] = matrix.tolist()
+    return metrics
 
-        results["false_positive_rate"] = None
-
-    return results
 
 
 def get_model_metrics(run_id):

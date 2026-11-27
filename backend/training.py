@@ -191,25 +191,41 @@ def train_model(
         # Generate predictions
         predictions = pipeline.predict(X_test)
 
-        # Get probability of the positive class for ROC AUC
+
+        # Get the classes learned by the classifier.
         classes = pipeline.named_steps["classifier"].classes_
 
-        if positive_label is None:
-            positive_label = classes[-1]
+        if len(classes) == 2:
+            # Binary classification
+            if positive_label is None:
+                positive_label = classes[-1]
 
-        if positive_label not in classes:
-            raise ValueError(
-                f"Positive label {positive_label!r} "
-                "is not a model class."
-            )
+            if positive_label not in classes:
+                raise ValueError(
+                    f"Positive label {positive_label!r} is invalid. "
+                    f"Available classes: {list(classes)}"
+                )
 
-        positive_index = list(classes).index(positive_label)
+            # Extract probabilities for the designated positive class.
+            positive_index = list(classes).index(positive_label)
 
-        probabilities = pipeline.predict_proba(X_test)[
-            :, positive_index
-        ]
+            probabilities = pipeline.predict_proba(X_test)[
+                :, positive_index
+            ]
 
-        # Calculate performance metrics
+        else:
+            # Multiclass classification
+            if positive_label is not None:
+                raise ValueError(
+                    "positive_label should only be specified for "
+                    "binary classification. "
+                    f"This model has {len(classes)} classes: {list(classes)}"
+                )
+
+            positive_label = None
+            probabilities = None
+
+        # Calculate performance metrics.
         metrics = evaluate_predictions(
             y_test,
             predictions,
@@ -217,13 +233,15 @@ def train_model(
             positive_label=positive_label
         )
 
+        
         # Include training configuration in stored results
         results = {
             **metrics,
             "target_column": target_column,
             "test_size": test_size,
             "random_state": random_state,
-            "positive_label": str(positive_label),
+            "positive_label": (
+                str(positive_label) if positive_label is not None else None),
             "training_samples": int(len(X_train)),
             "testing_samples": int(len(X_test))
         }
@@ -235,11 +253,11 @@ def train_model(
                     UPDATE training_run
                     SET
                         status = 'completed',
-                        run_accuracy = :accuracy,
-                        run_precision = :precision,
-                        run_recall = :recall,
-                        run_f1_score = :f1_score,
-                        run_false_positive_rate = :fpr,
+                        accuracy = :accuracy,
+                        precision = :precision,
+                        recall = :recall,
+                        f1_score = :f1_score,
+                        false_positive_rate = :fpr,
                         results = CAST(:results AS JSONB)
                     WHERE run_id = :run_id
                 """),
