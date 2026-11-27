@@ -6,76 +6,125 @@ Dataset registration and management.
 from pathlib import Path
 
 import pandas as pd
+from sqlalchemy import text
 
-from backend import database
+from backend.database import SessionLocal
 
 
 def add_dataset(name, file_path, source=None):
     """
-    Register a CSV dataset.
+    Register a CSV dataset in PostgreSQL.
 
-    Args:
-        name: Dataset name.
-        file_path: Location of the CSV file.
-        source: Original source of the dataset.
-
-    Returns:
-        ID assigned to the dataset.
+    The CSV remains on disk. PostgreSQL stores its metadata
+    and the path to the file.
     """
 
     path = Path(file_path).resolve()
 
     if not path.exists():
-        raise FileNotFoundError(f"Dataset not found: {path}")
+        raise FileNotFoundError(f"Dataset file not found: {path}")
 
     if path.suffix.lower() != ".csv":
-        raise ValueError("Only CSV datasets are currently supported.")
+        raise ValueError("Only CSV files are currently supported.")
 
-    # Verify that the CSV can be loaded.
+    # Check that the CSV can be read before registering it.
     df = pd.read_csv(path)
 
     if df.empty:
-        raise ValueError("Dataset cannot be empty.")
+        raise ValueError("Cannot register an empty dataset.")
 
-    record = {
-        "name": name,
-        "file_path": str(path),
-        "source": source or str(path),
-        "row_count": len(df),
-        "column_count": len(df.columns),
-        "columns": df.columns.tolist()
-    }
+    with SessionLocal.begin() as session:
+        result = session.execute(
+            text("""
+                INSERT INTO dataset
+                    (dataset_name, dataset_source, file_path)
+                VALUES
+                    (:name, :source, :file_path)
+                RETURNING dataset_id
+            """),
+            {
+                "name": name,
+                "source": source or "Unknown",
+                "file_path": str(path)
+            }
+        )
 
-    dataset_id = database.add_record("datasets", record)
-
-    print(f"Dataset registered successfully. ID: {dataset_id}")
+        dataset_id = result.scalar_one()
 
     return dataset_id
 
 
 def get_dataset(dataset_id):
-    """Load a registered dataset into a Pandas DataFrame."""
+    """
+    Retrieve a registered dataset as a Pandas DataFrame.
+    """
 
-    record = database.get_record("datasets", dataset_id)
+    info = get_dataset_info(dataset_id)
 
-    if record is None:
+    if info is None:
         raise ValueError(f"Dataset {dataset_id} does not exist.")
 
-    return pd.read_csv(record["file_path"])
+    path = Path(info["file_path"])
+
+    if not path.exists():
+        raise FileNotFoundError(
+            f"Dataset file no longer exists: {path}"
+        )
+
+    return pd.read_csv(path)
 
 
 def get_dataset_info(dataset_id):
-    """Retrieve dataset metadata."""
+    """
+    Retrieve metadata for one registered dataset.
+    """
 
-    record = database.get_record("datasets", dataset_id)
+    with SessionLocal() as session:
+        result = session.execute(
+            text("""
+                SELECT *
+                FROM dataset
+                WHERE dataset_id = :dataset_id
+            """),
+            {"dataset_id": dataset_id}
+        )
 
-    if record is None:
-        raise ValueError(f"Dataset {dataset_id} does not exist.")
+        row = result.mappings().first()
 
-    return record
+    return dict(row) if row else None
 
 
 def get_all_datasets():
-    """Retrieve metadata for all registered datasets."""
+    """
+    Retrieve metadata for all registered datasets.
+    """
 
-    return database.get_all_records("datasets")
+    with SessionLocal() as session:
+        result = session.execute(
+            text("""
+                SELECT *
+                FROM dataset
+                ORDER BY created_at DESC
+            """)
+        )
+
+        return [dict(row) for row in result.mappings().all()]
+
+
+def delete_dataset(dataset_id):
+    """
+    Delete a dataset's database record.
+
+    This does not delete the actual CSV file.
+    """
+
+    with SessionLocal.begin() as session:
+        result = session.execute(
+            text("""
+                DELETE FROM dataset
+                WHERE dataset_id = :dataset_id
+            """),
+            {"dataset_id": dataset_id}
+        )
+
+        return result.rowcount > 0

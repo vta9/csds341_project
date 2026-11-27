@@ -3,8 +3,10 @@
 Model performance evaluation.
 """
 
+
 import numpy as np
 
+import pandas as pd
 from sklearn.metrics import (
     accuracy_score,
     precision_score,
@@ -13,164 +15,163 @@ from sklearn.metrics import (
     confusion_matrix,
     roc_auc_score
 )
+from sqlalchemy import text
 
-from backend import database
+from backend.database import SessionLocal
 
 
-def evaluate_predictions(y_true, y_pred, y_score=None, positive_label=None):
+def evaluate_predictions(
+    y_true,
+    y_pred,
+    y_score=None,
+    positive_label=None
+):
     """
-    Calculate model performance metrics.
+    Calculate classification metrics.
 
-    For binary classification, the default positive class
-    is the last class in sorted class order.
-
-    For multiclass classification, precision, recall, and
-    F1 use macro averaging. FPR and ROC AUC are omitted.
+    y_score should contain predicted probabilities for the
+    positive class when binary classification is used.
     """
+
+    y_true = np.asarray(y_true)
+    y_pred = np.asarray(y_pred)
 
     classes = np.unique(y_true)
-    is_binary = len(classes) == 2
 
-    if is_binary:
-        if positive_label is None:
-            positive_label = classes[-1]
+    if positive_label is None:
+        positive_label = classes[-1]
 
-        if positive_label not in classes:
-            raise ValueError("Positive label is not present in y_true.")
+    if positive_label not in classes:
+        raise ValueError("Positive label is not present in y_true.")
 
-        precision = precision_score(
-            y_true, y_pred,
-            average="binary",
-            pos_label=positive_label,
-            zero_division=0
-        )
+    # Overall metrics
+    accuracy = accuracy_score(y_true, y_pred)
 
-        recall = recall_score(
-            y_true, y_pred,
-            average="binary",
-            pos_label=positive_label,
-            zero_division=0
-        )
+    precision = precision_score(
+        y_true,
+        y_pred,
+        average="macro",
+        zero_division=0
+    )
 
-        f1 = f1_score(
-            y_true, y_pred,
-            average="binary",
-            pos_label=positive_label,
-            zero_division=0
-        )
+    recall = recall_score(
+        y_true,
+        y_pred,
+        average="macro",
+        zero_division=0
+    )
 
-        # Arrange the confusion matrix as TN, FP, FN, TP.
+    f1 = f1_score(
+        y_true,
+        y_pred,
+        average="macro",
+        zero_division=0
+    )
+
+    results = {
+        "accuracy": float(accuracy),
+        "precision": float(precision),
+        "recall": float(recall),
+        "f1_score": float(f1),
+        "classes": [str(label) for label in classes]
+    }
+
+    # Binary classification metrics
+    if len(classes) == 2:
         negative_label = next(
             label for label in classes
             if label != positive_label
         )
 
-        tn, fp, fn, tp = confusion_matrix(
+        matrix = confusion_matrix(
             y_true,
             y_pred,
             labels=[negative_label, positive_label]
-        ).ravel()
+        )
+
+        tn, fp, fn, tp = matrix.ravel()
 
         false_positive_rate = (
-            fp / (fp + tn) if (fp + tn) > 0 else 0.0
+            fp / (fp + tn)
+            if (fp + tn) > 0 else 0.0
         )
+
+        results["false_positive_rate"] = float(
+            false_positive_rate
+        )
+
+        results["confusion_matrix"] = matrix.tolist()
 
         if y_score is not None:
-            auc_roc = roc_auc_score(
-                y_true == positive_label,
-                y_score
+            results["roc_auc"] = float(
+                roc_auc_score(
+                    y_true == positive_label,
+                    y_score
+                )
             )
-        else:
-            auc_roc = None
 
     else:
-        precision = precision_score(
-            y_true, y_pred,
-            average="macro",
-            zero_division=0
-        )
+        # Multiclass confusion matrix
+        matrix = confusion_matrix(y_true, y_pred)
+        results["confusion_matrix"] = matrix.tolist()
 
-        recall = recall_score(
-            y_true, y_pred,
-            average="macro",
-            zero_division=0
-        )
+        results["false_positive_rate"] = None
 
-        f1 = f1_score(
-            y_true, y_pred,
-            average="macro",
-            zero_division=0
-        )
-
-        false_positive_rate = None
-        auc_roc = None
-        tn = fp = fn = tp = None
-
-    matrix = confusion_matrix(
-        y_true, y_pred, labels=classes
-    )
-
-    return {
-        "accuracy": float(accuracy_score(y_true, y_pred)),
-        "precision": float(precision),
-        "recall": float(recall),
-        "f1_score": float(f1),
-        "false_positive_rate": (
-            float(false_positive_rate)
-            if false_positive_rate is not None else None
-        ),
-        "auc_roc": (
-            float(auc_roc) if auc_roc is not None else None
-        ),
-        "confusion_matrix": matrix.tolist(),
-        "class_labels": classes.tolist(),
-        "positive_label": (
-            positive_label if is_binary else None
-        )
-    }
+    return results
 
 
 def get_model_metrics(run_id):
-    """Retrieve metrics from a completed training run."""
+    """
+    Retrieve the stored results of one training run.
+    """
 
-    run = database.get_record("training_runs", run_id)
+    with SessionLocal() as session:
+        result = session.execute(
+            text("""
+                SELECT *
+                FROM training_run
+                WHERE run_id = :run_id
+            """),
+            {"run_id": run_id}
+        )
 
-    if run is None:
-        raise ValueError(f"Training run {run_id} not found.")
+        row = result.mappings().first()
 
-    if run["status"] != "completed":
-        raise ValueError("Training run has not completed.")
-
-    return run["results"]
+    return dict(row) if row else None
 
 
 def compare_training_runs(run_ids):
-    """Compare evaluation metrics across training runs."""
+    """
+    Retrieve and compare the metrics of multiple training runs.
+    """
 
-    comparison = []
+    if not run_ids:
+        return pd.DataFrame()
 
-    for run_id in run_ids:
+    with SessionLocal() as session:
+        result = session.execute(
+            text("""
+                SELECT
+                    tr.run_id,
+                    tr.model_id,
+                    m.model_type,
+                    tr.dataset_id,
+                    tr.status,
+                    tr.run_accuracy,
+                    tr.run_precision,
+                    tr.run_recall,
+                    tr.run_f1_score,
+                    tr.run_false_positive_rate,
+                    tr.created_at
+                FROM training_run tr
+                JOIN model m
+                    ON tr.model_id = m.model_id
+                WHERE tr.run_id = ANY(:run_ids)
+                ORDER BY tr.created_at DESC
+            """),
+            {"run_ids": run_ids}
+        )
 
-        run = database.get_record("training_runs", run_id)
+        rows = [dict(row) for row in result.mappings().all()]
 
-        if run is None:
-            raise ValueError(f"Training run {run_id} not found.")
-
-        if run["status"] != "completed":
-            continue
-
-        metrics = run["results"]
-
-        comparison.append({
-            "run_id": run_id,
-            "model_id": run["model_id"],
-            "dataset_id": run["dataset_id"],
-            "accuracy": metrics["accuracy"],
-            "precision": metrics["precision"],
-            "recall": metrics["recall"],
-            "f1_score": metrics["f1_score"],
-            "false_positive_rate": metrics["false_positive_rate"],
-            "auc_roc": metrics["auc_roc"]
-        })
-
-    return comparison
+    return pd.DataFrame(rows)
