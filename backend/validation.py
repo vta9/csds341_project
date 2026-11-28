@@ -115,14 +115,7 @@ def validate_dataset(dataset_id, target_column=None):
     # Save validation results
     with SessionLocal.begin() as session:
         result = session.execute(
-            text("""
-                INSERT INTO dataset_validation
-                    (dataset_id, quality_score, validation_results)
-                VALUES
-                    (:dataset_id, :quality_score,
-                     CAST(:validation_results AS JSONB))
-                RETURNING validation_id
-            """),
+            text("SELECT get_validation_by(:dataset_id, :quality_score, :validation_results)"),
             {
                 "dataset_id": dataset_id,
                 "quality_score": quality_score,
@@ -147,11 +140,7 @@ def get_validation_results(validation_id):
 
     with SessionLocal() as session:
         result = session.execute(
-            text("""
-                SELECT *
-                FROM dataset_validation
-                WHERE validation_id = :validation_id
-            """),
+            text(" SELECT get_validation(:validation_id)"),
             {"validation_id": validation_id}
         )
 
@@ -167,12 +156,7 @@ def get_dataset_validations(dataset_id):
 
     with SessionLocal() as session:
         result = session.execute(
-            text("""
-                SELECT *
-                FROM dataset_validation
-                WHERE dataset_id = :dataset_id
-                ORDER BY created_at DESC
-            """),
+            text("SELECT get_dataset(:dataset_id)"),
             {"dataset_id": dataset_id}
         )
 
