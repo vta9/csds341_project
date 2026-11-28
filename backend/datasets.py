@@ -35,13 +35,7 @@ def add_dataset(name, file_path, source=None):
 
     with SessionLocal.begin() as session:
         result = session.execute(
-            text("""
-                INSERT INTO dataset
-                    (dataset_name, dataset_source, file_path)
-                VALUES
-                    (:name, :source, :file_path)
-                RETURNING dataset_id
-            """),
+            text("SELECT add_dataset(:name, :source, :file_path)"),
             {
                 "name": name,
                 "source": source or "Unknown",
@@ -81,11 +75,7 @@ def get_dataset_info(dataset_id):
 
     with SessionLocal() as session:
         result = session.execute(
-            text("""
-                SELECT *
-                FROM dataset
-                WHERE dataset_id = :dataset_id
-            """),
+            text("SELECT get_dataset(:dataset_id)"),
             {"dataset_id": dataset_id}
         )
 
@@ -101,11 +91,7 @@ def get_all_datasets():
 
     with SessionLocal() as session:
         result = session.execute(
-            text("""
-                SELECT *
-                FROM dataset
-                ORDER BY created_at DESC
-            """)
+            text("SELECT get_all_datasets()")
         )
 
         return [dict(row) for row in result.mappings().all()]
@@ -120,10 +106,7 @@ def delete_dataset(dataset_id):
 
     with SessionLocal.begin() as session:
         result = session.execute(
-            text("""
-                DELETE FROM dataset
-                WHERE dataset_id = :dataset_id
-            """),
+            text("SELECT delete_dataset(:dataset_id)"),
             {"dataset_id": dataset_id}
         )
 

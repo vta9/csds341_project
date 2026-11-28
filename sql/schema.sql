@@ -7,7 +7,7 @@ CREATE TABLE dataset (
     dataset_name TEXT NOT NULL,
     dataset_source TEXT NOT NULL,
     file_path TEXT NOT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    added_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Model configurations
@@ -15,7 +15,7 @@ CREATE TABLE model (
     model_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     model_type TEXT NOT NULL,
     hyperparameters JSONB NOT NULL DEFAULT '{}'::JSONB,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    added_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Results of validating a dataset
@@ -25,7 +25,7 @@ CREATE TABLE dataset_validation (
     dataset_id INTEGER NOT NULL,
     quality_score NUMERIC(5,2) NOT NULL,
     validation_results JSONB NOT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    validated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT fk_validation_dataset
         FOREIGN KEY (dataset_id)
@@ -41,16 +41,16 @@ CREATE TABLE training_run (
     model_id INTEGER NOT NULL,
     dataset_id INTEGER NOT NULL,
 
-    status TEXT NOT NULL DEFAULT 'pending',
+    run_status TEXT NOT NULL DEFAULT 'pending',
 
-    false_positive_rate REAL,
-    accuracy REAL,
-    precision REAL,
-    recall REAL,
-    f1_score REAL,
+    run_false_positive_rate REAL,
+    run_accuracy REAL,
+    run_precision REAL,
+    run_recall REAL,
+    run_f1_score REAL,
 
-    results JSONB,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    run_results JSONB,
+    run_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT fk_run_model
         FOREIGN KEY (model_id)

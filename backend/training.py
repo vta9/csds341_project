@@ -153,13 +153,7 @@ def train_model(
     with SessionLocal.begin() as session:
 
         model_result = session.execute(
-            text("""
-                INSERT INTO model
-                    (model_type, hyperparameters)
-                VALUES
-                    (:model_type, CAST(:hyperparameters AS JSONB))
-                RETURNING model_id
-            """),
+            text("SELECT add_model(:model_type, :hyperparameters)"),
             {
                 "model_type": model_type,
                 "hyperparameters": json.dumps(hyperparameters)
@@ -169,13 +163,7 @@ def train_model(
         model_id = model_result.scalar_one()
 
         run_result = session.execute(
-            text("""
-                INSERT INTO training_run
-                    (model_id, dataset_id, status)
-                VALUES
-                    (:model_id, :dataset_id, 'running')
-                RETURNING run_id
-            """),
+            text("SELECT begin_training_run(:model_id, :dataset_id)"),
             {
                 "model_id": model_id,
                 "dataset_id": dataset_id
@@ -249,18 +237,7 @@ def train_model(
         # Save evaluation results in PostgreSQL
         with SessionLocal.begin() as session:
             session.execute(
-                text("""
-                    UPDATE training_run
-                    SET
-                        status = 'completed',
-                        accuracy = :accuracy,
-                        precision = :precision,
-                        recall = :recall,
-                        f1_score = :f1_score,
-                        false_positive_rate = :fpr,
-                        results = CAST(:results AS JSONB)
-                    WHERE run_id = :run_id
-                """),
+                text("SELECT update_training_run(:run_id, :accuracy, :precision, :recall, :f1_score, :fpr, :results)"),
                 {
                     "run_id": run_id,
                     "accuracy": metrics["accuracy"],
@@ -288,13 +265,7 @@ def train_model(
         # Record the failure before propagating the error
         with SessionLocal.begin() as session:
             session.execute(
-                text("""
-                    UPDATE training_run
-                    SET
-                        status = 'failed',
-                        results = CAST(:results AS JSONB)
-                    WHERE run_id = :run_id
-                """),
+                text("SELECT fail_training_run(:run_id, :results)"),
                 {
                     "run_id": run_id,
                     "results": json.dumps({

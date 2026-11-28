@@ -107,11 +107,7 @@ def get_model_metrics(run_id):
 
     with SessionLocal() as session:
         result = session.execute(
-            text("""
-                SELECT *
-                FROM training_run
-                WHERE run_id = :run_id
-            """),
+            text("SELECT get_training_run(:run_id)"),
             {"run_id": run_id}
         )
 
@@ -130,25 +126,7 @@ def compare_training_runs(run_ids):
 
     with SessionLocal() as session:
         result = session.execute(
-            text("""
-                SELECT
-                    tr.run_id,
-                    tr.model_id,
-                    m.model_type,
-                    tr.dataset_id,
-                    tr.status,
-                    tr.run_accuracy,
-                    tr.run_precision,
-                    tr.run_recall,
-                    tr.run_f1_score,
-                    tr.run_false_positive_rate,
-                    tr.created_at
-                FROM training_run tr
-                JOIN model m
-                    ON tr.model_id = m.model_id
-                WHERE tr.run_id = ANY(:run_ids)
-                ORDER BY tr.created_at DESC
-            """),
+            text("SELECT get_training_runs(:run_ids)"),
             {"run_ids": run_ids}
         )
 
