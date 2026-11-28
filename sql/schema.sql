@@ -24,7 +24,7 @@ CREATE TABLE dataset_validation (
     validation_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     dataset_id INTEGER NOT NULL,
     quality_score NUMERIC(5,2) NOT NULL,
-    validation_results JSONB NOT NULL,
+    results JSONB NOT NULL,
     validated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT fk_validation_dataset
@@ -41,15 +41,15 @@ CREATE TABLE training_run (
     model_id INTEGER NOT NULL,
     dataset_id INTEGER NOT NULL,
 
-    run_status TEXT NOT NULL DEFAULT 'pending',
+    status TEXT NOT NULL DEFAULT 'pending',
 
-    run_false_positive_rate REAL,
-    run_accuracy REAL,
-    run_precision REAL,
-    run_recall REAL,
-    run_f1_score REAL,
+    false_positive_rate REAL,
+    accuracy REAL,
+    precision REAL,
+    recall REAL,
+    f1_score REAL,
 
-    run_results JSONB,
+    results JSONB,
     run_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT fk_run_model

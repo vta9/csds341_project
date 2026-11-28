@@ -115,8 +115,8 @@ Ensure PostgreSQL is installed and running.
 
 Create a database for the project:
 
-```sql
-CREATE DATABASE ml_quality_db;
+```bash
+createdb -h localhost -p 5432 -U your_username ml_quality_db
 ```
 
 Configure the database connection parameters in your own `.env` file. Make a copy of the env-example. 
@@ -136,7 +136,7 @@ DB_PASSWORD=your_password
 Execute the SQL initialization script:
 
 ```bash
-psql -U your_username -d ml_quality_db -f sql/schema.sql
+psql -U your_username -d ml_quality_db -f sql/schema.sql -f sql/functions.sql
 ```
 
 This creates the tables, relationships, constraints, and indexes required by the application.
