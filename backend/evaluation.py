@@ -163,3 +163,41 @@ def compare_training_runs(run_ids):
         rows = [dict(row) for row in result.mappings().all()]
 
     return pd.DataFrame(rows)
+
+def get_best_models(num_models, model_type):
+    """
+    Retrieve the best-performing model configurations
+    of a specified type.
+    """
+
+    with SessionLocal() as session:
+        result = session.execute(
+            text("""
+                SELECT *
+                FROM get_best_models(:num_models, :model_type)
+            """),
+            {
+                "num_models": num_models,
+                "model_type": model_type
+            }
+        )
+
+        rows = [dict(row) for row in result.mappings().all()]
+
+    return pd.DataFrame(rows)
+
+
+def get_best_combinations():
+    """
+    Retrieve the best-performing dataset and model
+    combinations.
+    """
+
+    with SessionLocal() as session:
+        result = session.execute(
+            text("SELECT * FROM get_best_combinations()")
+        )
+
+        rows = [dict(row) for row in result.mappings().all()]
+
+    return pd.DataFrame(rows)
