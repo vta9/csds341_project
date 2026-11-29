@@ -12,6 +12,14 @@ from backend.database import SessionLocal
 from backend.datasets import get_dataset
 
 
+# get_validation() in functions.sql returns a bare RECORD, so PostgreSQL needs
+# the column list spelled out when it is called in a FROM clause.
+_VALIDATION_COLUMNS = (
+    "validation_id integer, dataset_id integer, quality_score numeric, "
+    "results jsonb, validated_at timestamp"
+)
+
+
 def validate_dataset(dataset_id, target_column=None):
     """
     Assess dataset quality and save the results in PostgreSQL.
@@ -115,7 +123,7 @@ def validate_dataset(dataset_id, target_column=None):
     # Save validation results
     with SessionLocal.begin() as session:
         result = session.execute(
-            text("SELECT get_validation_by(:dataset_id, :quality_score, :validation_results)"),
+            text("SELECT save_validation(:dataset_id, :quality_score, :validation_results)"),
             {
                 "dataset_id": dataset_id,
                 "quality_score": quality_score,
@@ -140,13 +148,20 @@ def get_validation_results(validation_id):
 
     with SessionLocal() as session:
         result = session.execute(
-            text(" SELECT get_validation(:validation_id)"),
+            text(
+                "SELECT * FROM get_validation(:validation_id) "
+                f"AS t({_VALIDATION_COLUMNS})"
+            ),
             {"validation_id": validation_id}
         )
 
         row = result.mappings().first()
 
-    return dict(row) if row else None
+    # A RECORD-returning function yields one all-NULL row when nothing matches.
+    if row is None or row["validation_id"] is None:
+        return None
+
+    return dict(row)
 
 
 def get_dataset_validations(dataset_id):
@@ -156,7 +171,11 @@ def get_dataset_validations(dataset_id):
 
     with SessionLocal() as session:
         result = session.execute(
-            text("SELECT get_dataset(:dataset_id)"),
+            text(
+                "SELECT * FROM dataset_validation "
+                "WHERE dataset_id = :dataset_id "
+                "ORDER BY validated_at DESC, validation_id DESC"
+            ),
             {"dataset_id": dataset_id}
         )
 

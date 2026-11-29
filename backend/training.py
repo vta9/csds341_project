@@ -65,8 +65,7 @@ def _build_pipeline(model_type, hyperparameters, X):
 
     if model_type == "logistic_regression":
         classifier = LogisticRegression(
-            max_iter=1000,
-            **hyperparameters
+            **{"max_iter": 1000, **hyperparameters}
         )
 
     elif model_type == "random_forest":
@@ -131,6 +130,23 @@ def train_model(
     if y.nunique() < 2:
         raise ValueError(
             "Classification requires at least two target classes."
+        )
+
+    # Check the positive label up front, so a bad argument does not
+    # leave a failed run behind in the database.
+    all_classes = list(np.unique(y))
+
+    if len(all_classes) == 2:
+        if positive_label is not None and positive_label not in all_classes:
+            raise ValueError(
+                f"Positive label {positive_label!r} is invalid. "
+                f"Available classes: {all_classes}"
+            )
+    elif positive_label is not None:
+        raise ValueError(
+            "positive_label should only be specified for "
+            "binary classification. "
+            f"This dataset has {len(all_classes)} classes: {all_classes}"
         )
 
     # Split into training and testing data
@@ -237,7 +253,7 @@ def train_model(
         # Save evaluation results in PostgreSQL
         with SessionLocal.begin() as session:
             session.execute(
-                text("SELECT update_training_run(:run_id, :accuracy, :precision, :recall, :f1_score, :fpr, :results)"),
+                text("SELECT complete_training_run(:run_id, :accuracy, :precision, :recall, :f1_score, :fpr, :results)"),
                 {
                     "run_id": run_id,
                     "accuracy": metrics["accuracy"],
@@ -265,7 +281,9 @@ def train_model(
         # Record the failure before propagating the error
         with SessionLocal.begin() as session:
             session.execute(
-                text("SELECT fail_training_run(:run_id, :results)"),
+                # The 2-argument overload of complete_training_run marks
+                # the run as failed.
+                text("SELECT complete_training_run(:run_id, :results)"),
                 {
                     "run_id": run_id,
                     "results": json.dumps({

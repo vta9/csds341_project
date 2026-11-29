@@ -3,7 +3,6 @@
 Model performance evaluation.
 """
 
-
 import numpy as np
 
 import pandas as pd
@@ -18,6 +17,15 @@ from sklearn.metrics import (
 from sqlalchemy import text
 
 from backend.database import SessionLocal
+
+
+# get_training_run() in functions.sql returns a bare RECORD, so PostgreSQL
+# needs the column list spelled out when it is called in a FROM clause.
+_RUN_COLUMNS = (
+    "run_id integer, model_id integer, dataset_id integer, status text, "
+    "false_positive_rate real, accuracy real, precision real, "
+    "recall real, f1_score real, results jsonb, run_at timestamp"
+)
 
 
 
@@ -84,6 +92,21 @@ def evaluate_predictions(
             labels=[negative_label, positive_label]
         ).ravel()
 
+        # For binary problems, report precision, recall and F1 for the
+        # positive class so they line up with the false positive rate.
+        metrics["precision"] = float(precision_score(
+            y_true, y_pred, pos_label=positive_label,
+            average="binary", zero_division=0
+        ))
+        metrics["recall"] = float(recall_score(
+            y_true, y_pred, pos_label=positive_label,
+            average="binary", zero_division=0
+        ))
+        metrics["f1_score"] = float(f1_score(
+            y_true, y_pred, pos_label=positive_label,
+            average="binary", zero_division=0
+        ))
+
         metrics["false_positive_rate"] = (
             float(fp / (fp + tn)) if (fp + tn) > 0 else 0.0
         )
@@ -107,13 +130,20 @@ def get_model_metrics(run_id):
 
     with SessionLocal() as session:
         result = session.execute(
-            text("SELECT get_training_run(:run_id)"),
+            text(
+                "SELECT * FROM get_training_run(:run_id) "
+                f"AS t({_RUN_COLUMNS})"
+            ),
             {"run_id": run_id}
         )
 
         row = result.mappings().first()
 
-    return dict(row) if row else None
+    # A RECORD-returning function yields one all-NULL row when nothing matches.
+    if row is None or row["run_id"] is None:
+        return None
+
+    return dict(row)
 
 
 def compare_training_runs(run_ids):
@@ -126,7 +156,7 @@ def compare_training_runs(run_ids):
 
     with SessionLocal() as session:
         result = session.execute(
-            text("SELECT get_training_runs(:run_ids)"),
+            text("SELECT * FROM get_training_runs(:run_ids)"),
             {"run_ids": run_ids}
         )
 

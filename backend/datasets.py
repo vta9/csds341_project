@@ -8,7 +8,27 @@ from pathlib import Path
 import pandas as pd
 from sqlalchemy import text
 
-from backend.database import SessionLocal
+from backend.database import SessionLocal, PROJECT_ROOT
+
+
+# get_dataset() in functions.sql returns a bare RECORD, so PostgreSQL needs
+# the column list spelled out when it is called in a FROM clause.
+_DATASET_COLUMNS = (
+    "dataset_id integer, dataset_name text, dataset_source text, "
+    "file_path text, added_at timestamp"
+)
+
+
+def _to_stored_path(path):
+    """
+    Store paths relative to the project root when possible, so the
+    database still works on another machine.
+    """
+
+    try:
+        return path.relative_to(PROJECT_ROOT).as_posix()
+    except ValueError:
+        return str(path)
 
 
 def add_dataset(name, file_path, source=None):
@@ -39,7 +59,7 @@ def add_dataset(name, file_path, source=None):
             {
                 "name": name,
                 "source": source or "Unknown",
-                "file_path": str(path)
+                "file_path": _to_stored_path(path)
             }
         )
 
@@ -58,7 +78,9 @@ def get_dataset(dataset_id):
     if info is None:
         raise ValueError(f"Dataset {dataset_id} does not exist.")
 
-    path = Path(info["file_path"])
+    # Relative paths are resolved against the project root;
+    # absolute paths are left unchanged.
+    path = PROJECT_ROOT / info["file_path"]
 
     if not path.exists():
         raise FileNotFoundError(
@@ -75,13 +97,20 @@ def get_dataset_info(dataset_id):
 
     with SessionLocal() as session:
         result = session.execute(
-            text("SELECT get_dataset(:dataset_id)"),
+            text(
+                "SELECT * FROM get_dataset(:dataset_id) "
+                f"AS t({_DATASET_COLUMNS})"
+            ),
             {"dataset_id": dataset_id}
         )
 
         row = result.mappings().first()
 
-    return dict(row) if row else None
+    # A RECORD-returning function yields one all-NULL row when nothing matches.
+    if row is None or row["dataset_id"] is None:
+        return None
+
+    return dict(row)
 
 
 def get_all_datasets():
@@ -91,7 +120,7 @@ def get_all_datasets():
 
     with SessionLocal() as session:
         result = session.execute(
-            text("SELECT get_all_datasets()")
+            text("SELECT * FROM get_all_datasets()")
         )
 
         return [dict(row) for row in result.mappings().all()]
@@ -99,15 +128,30 @@ def get_all_datasets():
 
 def delete_dataset(dataset_id):
     """
-    Delete a dataset's database record.
+    Delete a dataset's database record, along with its validation
+    records and training runs.
 
-    This does not delete the actual CSV file.
+    This does not delete the actual CSV file. Returns True if a
+    dataset was deleted.
     """
 
+    if get_dataset_info(dataset_id) is None:
+        return False
+
     with SessionLocal.begin() as session:
-        result = session.execute(
+        # The schema has no ON DELETE CASCADE, so remove the child rows
+        # first, in the same transaction as the dataset delete.
+        session.execute(
+            text("DELETE FROM training_run WHERE dataset_id = :dataset_id"),
+            {"dataset_id": dataset_id}
+        )
+        session.execute(
+            text("DELETE FROM dataset_validation WHERE dataset_id = :dataset_id"),
+            {"dataset_id": dataset_id}
+        )
+        session.execute(
             text("SELECT delete_dataset(:dataset_id)"),
             {"dataset_id": dataset_id}
         )
 
-        return result.rowcount > 0
+    return True
