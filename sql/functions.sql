@@ -15,7 +15,7 @@ BEGIN
 	ELSE
 		UPDATE dataset -- update dataset info for filepath
         SET dataset_name = $1, dataset_source = $2
-        WHERE file_path = $3
+        WHERE dataset.file_path = $3
         RETURNING dataset_id INTO id;
 	END IF;
 	RETURN id;

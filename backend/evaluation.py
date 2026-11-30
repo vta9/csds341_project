@@ -164,21 +164,96 @@ def compare_training_runs(run_ids):
 
     return pd.DataFrame(rows)
 
-def get_best_models(num_models, model_type):
+def get_best_models(
+    num_models=5,
+    model_type=None,
+    fpr_weight=1.0,
+    acc_weight=1.0,
+    prec_weight=0.0,
+    rec_weight=0.0,
+    f1_weight=1.0
+):
     """
-    Retrieve the best-performing model configurations
-    of a specified type.
+    Retrieve the best-performing model configurations.
+
+    Optionally filter by model type. Performance is calculated
+    using the weighted metrics defined in the SQL function.
+    """
+
+    with SessionLocal() as session:
+
+        if model_type is None:
+            query = text("""
+                SELECT *
+                FROM get_best_models(
+                    :num_models, :fpr_weight, :acc_weight,
+                    :prec_weight, :rec_weight, :f1_weight
+                )
+            """)
+            params = {
+                "num_models": num_models,
+                "fpr_weight": fpr_weight,
+                "acc_weight": acc_weight,
+                "prec_weight": prec_weight,
+                "rec_weight": rec_weight,
+                "f1_weight": f1_weight
+            }
+
+        else:
+            query = text("""
+                SELECT *
+                FROM get_best_models(
+                    :num_models, :model_type, :fpr_weight,
+                    :acc_weight, :prec_weight, :rec_weight, :f1_weight
+                )
+            """)
+            params = {
+                "num_models": num_models,
+                "model_type": model_type,
+                "fpr_weight": fpr_weight,
+                "acc_weight": acc_weight,
+                "prec_weight": prec_weight,
+                "rec_weight": rec_weight,
+                "f1_weight": f1_weight
+            }
+
+        result = session.execute(query, params)
+        rows = [dict(row) for row in result.mappings().all()]
+
+    return pd.DataFrame(rows)
+
+def get_best_combinations(
+    num_combos=5,
+    fpr_weight=1.0,
+    acc_weight=1.0,
+    prec_weight=0.0,
+    rec_weight=0.0,
+    f1_weight=1.0
+):
+    """
+    Retrieve the best-performing dataset/model combinations.
     """
 
     with SessionLocal() as session:
         result = session.execute(
             text("""
                 SELECT *
-                FROM get_best_models(:num_models, :model_type)
+                FROM get_best_combinations(
+                    :num_combos, :fpr_weight, :acc_weight,
+                    :prec_weight, :rec_weight, :f1_weight
+                ) AS t(
+                    dataset_id INTEGER,
+                    model_id INTEGER,
+                    avg_performance_score NUMERIC
+                )
             """),
             {
-                "num_models": num_models,
-                "model_type": model_type
+                "num_combos": num_combos,
+                "fpr_weight": fpr_weight,
+                "acc_weight": acc_weight,
+                "prec_weight": prec_weight,
+                "rec_weight": rec_weight,
+                "f1_weight": f1_weight
             }
         )
 
@@ -186,16 +261,53 @@ def get_best_models(num_models, model_type):
 
     return pd.DataFrame(rows)
 
-
-def get_best_combinations():
+def get_highest_quality_datasets(num_datasets=5):
     """
-    Retrieve the best-performing dataset and model
-    combinations.
+    Retrieve datasets with the highest validation quality scores.
     """
 
     with SessionLocal() as session:
         result = session.execute(
-            text("SELECT * FROM get_best_combinations()")
+            text("""
+                SELECT *
+                FROM get_highest_quality_datasets(:num_datasets)
+            """),
+            {"num_datasets": num_datasets}
+        )
+
+        rows = [dict(row) for row in result.mappings().all()]
+
+    return pd.DataFrame(rows)
+
+def get_best_performing_datasets(
+    num_datasets=5,
+    fpr_weight=1.0,
+    acc_weight=1.0,
+    prec_weight=0.0,
+    rec_weight=0.0,
+    f1_weight=1.0
+):
+    """
+    Retrieve datasets ranked by their weighted model performance.
+    """
+
+    with SessionLocal() as session:
+        result = session.execute(
+            text("""
+                SELECT *
+                FROM get_best_performing_datasets(
+                    :num_datasets, :fpr_weight, :acc_weight,
+                    :prec_weight, :rec_weight, :f1_weight
+                )
+            """),
+            {
+                "num_datasets": num_datasets,
+                "fpr_weight": fpr_weight,
+                "acc_weight": acc_weight,
+                "prec_weight": prec_weight,
+                "rec_weight": rec_weight,
+                "f1_weight": f1_weight
+            }
         )
 
         rows = [dict(row) for row in result.mappings().all()]
