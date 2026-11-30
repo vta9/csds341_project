@@ -1,11 +1,30 @@
-CREATE OR REPLACE FUNCTION add_dataset(dataset_name TEXT, source TEXT, file_path TEXT)
+CREATE OR REPLACE FUNCTION add_or_update_dataset(dataset_name TEXT, source TEXT, file_path TEXT)
 RETURNS INTEGER AS $$
-    INSERT INTO dataset
-        (dataset_name, dataset_source, file_path)
-    VALUES
-        ($1, $2, $3)
-    RETURNING dataset_id;
-$$ LANGUAGE SQL;
+DECLARE
+id INTEGER;
+BEGIN
+	IF NOT EXISTS( -- if no dataset at the given filepath
+		SELECT 1 FROM dataset 
+        WHERE file_path = $3
+	) THEN
+        INSERT INTO dataset -- add new dataset to database
+            (dataset_name, dataset_source, file_path)
+        VALUES
+            ($1, $2, $3)
+        RETURNING dataset_id INTO id;
+	ELSE
+		UPDATE dataset -- update dataset info for filepath
+        SET dataset_name = $1, source = $2
+        WHERE file_path = $3
+        RETURNING dataset_id INTO id;
+	END IF;
+	RETURN id;
+	/* Postgres also allows
+	ON CONFLICT (file_path) DO UPDATE SET...
+    RETURNING dataset_id
+    -- but ON CONFLICT still increments identity column
+	*/
+END; $$ LANGUAGE PLPGSQL;
 
 CREATE OR REPLACE FUNCTION get_dataset(dataset_id INTEGER)
 RETURNS RECORD AS $$
@@ -56,14 +75,34 @@ RETURNS INTEGER AS $$
     RETURNING validation_id;
 $$ LANGUAGE SQL;
 
-CREATE OR REPLACE FUNCTION add_model(model_type TEXT, hyperparameters JSON)
+CREATE OR REPLACE FUNCTION add_or_get_model(mod_type TEXT, hparams JSON)
 RETURNS INTEGER AS $$
-    INSERT INTO model
-        (model_type, hyperparameters)
-    VALUES
-        ($1, CAST($2 AS JSONB))
-    RETURNING model_id;
-$$ LANGUAGE SQL;
+DECLARE
+id INTEGER;
+BEGIN
+	IF NOT EXISTS(
+		SELECT 1 FROM model 
+		WHERE model_type = $1
+		AND hyperparameters = CAST($2 AS JSONB)
+	) THEN
+		INSERT INTO model
+			(model_type, hyperparameters)
+		VALUES
+			($1, CAST($2 AS JSONB))
+		RETURNING model_id INTO id;
+	ELSE
+		SELECT model_id INTO id
+		FROM model
+		WHERE model_type = $1
+		AND hyperparameters = CAST($2 AS JSONB);
+	END IF;
+	RETURN id;
+	/* Postgres 19 onward allows
+	ON CONFLICT (model_type, hyperparameters) DO SELECT
+	RETURNING model_id;
+	-- but ON CONFLICT still increments identity column for conflicting inserts
+	*/
+END; $$ LANGUAGE PLPGSQL;
 
 -- not sure this needs to exist? Could just update once at the end, not sure when we care it's running?
 CREATE OR REPLACE FUNCTION begin_training_run(model_id INTEGER, dataset_id INTEGER)

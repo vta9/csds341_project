@@ -169,7 +169,7 @@ def train_model(
     with SessionLocal.begin() as session:
 
         model_result = session.execute(
-            text("SELECT add_model(:model_type, :hyperparameters)"),
+            text("SELECT add_or_get_model(:model_type, :hyperparameters)"),
             {
                 "model_type": model_type,
                 "hyperparameters": json.dumps(hyperparameters)

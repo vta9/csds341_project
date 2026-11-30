@@ -55,7 +55,7 @@ def add_dataset(name, file_path, source=None):
 
     with SessionLocal.begin() as session:
         result = session.execute(
-            text("SELECT add_dataset(:name, :source, :file_path)"),
+            text("SELECT add_or_update_dataset(:name, :source, :file_path)"),
             {
                 "name": name,
                 "source": source or "Unknown",

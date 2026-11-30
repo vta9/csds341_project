@@ -7,7 +7,10 @@ CREATE TABLE dataset (
     dataset_name TEXT NOT NULL,
     dataset_source TEXT NOT NULL,
     file_path TEXT NOT NULL,
-    added_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    added_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT unique_file_path -- a single file path cannot point to more than one dataset
+        UNIQUE(file_path)
 );
 
 -- Model configurations
@@ -15,7 +18,10 @@ CREATE TABLE model (
     model_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     model_type TEXT NOT NULL,
     hyperparameters JSONB NOT NULL DEFAULT '{}'::JSONB,
-    added_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    added_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT unique_model
+        UNIQUE (model_type, hyperparameters)
 );
 
 -- Results of validating a dataset
