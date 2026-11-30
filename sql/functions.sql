@@ -1,4 +1,4 @@
-CREATE FUNCTION add_dataset(dataset_name TEXT, source TEXT, file_path TEXT)
+CREATE OR REPLACE FUNCTION add_dataset(dataset_name TEXT, source TEXT, file_path TEXT)
 RETURNS INTEGER AS $$
     INSERT INTO dataset
         (dataset_name, dataset_source, file_path)
@@ -7,7 +7,7 @@ RETURNS INTEGER AS $$
     RETURNING dataset_id;
 $$ LANGUAGE SQL;
 
-CREATE FUNCTION get_dataset(dataset_id INTEGER)
+CREATE OR REPLACE FUNCTION get_dataset(dataset_id INTEGER)
 RETURNS RECORD AS $$
     SELECT *
     FROM dataset
@@ -15,7 +15,7 @@ RETURNS RECORD AS $$
     ORDER BY added_at DESC;
 $$ LANGUAGE SQL;
 
-CREATE FUNCTION get_all_datasets()
+CREATE OR REPLACE FUNCTION get_all_datasets()
 RETURNS TABLE(dataset_id INTEGER, dataset_name TEXT, dataset_source TEXT,
                 file_path TEXT, added_at TIMESTAMP)
 AS $$
@@ -24,20 +24,29 @@ AS $$
     ORDER BY added_at DESC;
 $$ LANGUAGE SQL;
 
-CREATE FUNCTION delete_dataset(dataset_id INTEGER)
+CREATE OR REPLACE FUNCTION delete_dataset(dataset_id INTEGER)
 RETURNS VOID AS $$ -- could also use a procedure, but that has additional implications
     DELETE FROM dataset
     WHERE dataset_id = $1;
 $$ LANGUAGE SQL;
 
-CREATE FUNCTION get_validation(dataset_id INTEGER)
+CREATE OR REPLACE FUNCTION get_validation(validation_id INTEGER)
 RETURNS RECORD AS $$
     SELECT *
     FROM dataset_validation
     WHERE validation_id = $1;
 $$ LANGUAGE SQL;
 
-CREATE FUNCTION save_validation(dataset_id INTEGER, quality_score NUMERIC, validation_results JSON)
+CREATE OR REPLACE FUNCTION get_dataset_validations(dataset_id INTEGER)
+RETURNS TABLE(validation_id INTEGER, dataset_id INTEGER, quality_score NUMERIC(5,2),
+                results JSONB, validated_at TIMESTAMP)
+AS $$
+    SELECT * FROM dataset_validation
+    WHERE dataset_id = $1
+    ORDER BY validated_at DESC, validation_id DESC
+$$ LANGUAGE SQL;
+
+CREATE OR REPLACE FUNCTION save_validation(dataset_id INTEGER, quality_score NUMERIC, validation_results JSON)
 RETURNS INTEGER AS $$
     INSERT INTO dataset_validation
         (dataset_id, quality_score, results)
@@ -47,7 +56,7 @@ RETURNS INTEGER AS $$
     RETURNING validation_id;
 $$ LANGUAGE SQL;
 
-CREATE FUNCTION add_model(model_type TEXT, hyperparameters JSON)
+CREATE OR REPLACE FUNCTION add_model(model_type TEXT, hyperparameters JSON)
 RETURNS INTEGER AS $$
     INSERT INTO model
         (model_type, hyperparameters)
@@ -57,7 +66,7 @@ RETURNS INTEGER AS $$
 $$ LANGUAGE SQL;
 
 -- not sure this needs to exist? Could just update once at the end, not sure when we care it's running?
-CREATE FUNCTION begin_training_run(model_id INTEGER, dataset_id INTEGER)
+CREATE OR REPLACE FUNCTION begin_training_run(model_id INTEGER, dataset_id INTEGER)
 RETURNS INTEGER AS $$
     INSERT INTO training_run
         (model_id, dataset_id, status)
@@ -66,7 +75,7 @@ RETURNS INTEGER AS $$
     RETURNING run_id;
 $$ LANGUAGE SQL;
 
-CREATE FUNCTION complete_training_run(run_id INTEGER, acc REAL, prec REAL, rec REAL,
+CREATE OR REPLACE FUNCTION complete_training_run(run_id INTEGER, acc REAL, prec REAL, rec REAL,
                                         run_f1 REAL, fpr REAL, res JSON)
 RETURNS VOID AS $$ -- could also use a procedure, but that has additional implications
     UPDATE training_run
@@ -81,7 +90,7 @@ RETURNS VOID AS $$ -- could also use a procedure, but that has additional implic
     WHERE run_id = $1;
 $$ LANGUAGE SQL;
 
-CREATE FUNCTION complete_training_run(run_id INTEGER, run_res JSON)
+CREATE OR REPLACE FUNCTION complete_training_run(run_id INTEGER, run_res JSON)
 RETURNS VOID AS $$
     UPDATE training_run
     SET
@@ -90,14 +99,14 @@ RETURNS VOID AS $$
     WHERE run_id = $1
 $$ LANGUAGE SQL;
 
-CREATE FUNCTION get_training_run(run_id INTEGER)
+CREATE OR REPLACE FUNCTION get_training_run(run_id INTEGER)
 RETURNS RECORD AS $$
     SELECT *
     FROM training_run
     WHERE run_id = $1
 $$ LANGUAGE SQL;
 
-CREATE FUNCTION get_training_runs(run_ids INTEGER[])
+CREATE OR REPLACE FUNCTION get_training_runs(run_ids INTEGER[])
 RETURNS TABLE(run_id INTEGER, model_id INTEGER, model_type TEXT,
                 dataset_id INTEGER, status TEXT, acc REAL,
                 prec REAL, recall REAL, f1 REAL,
@@ -122,35 +131,89 @@ AS $$
     ORDER BY tr.run_at DESC;
 $$ LANGUAGE SQL;
 
+CREATE OR REPLACE FUNCTION get_best_models (num_models INTEGER,
+                            fpr_weight REAL default 1.0, acc_weight REAL default 1.0,
+                            prec_weight REAL default 0.0, rec_weight REAL default 0.0,
+                            f1_weight REAL default 1.0)
+RETURNS TABLE(model_id INTEGER, model_type TEXT, hyperparameters JSONB, performance_score NUMERIC)
+AS $$
+	SELECT m.model_id, m.model_type, m.hyperparameters,
+        AVG(
+            (r.accuracy*acc_weight + r.precision*prec_weight + r.recall*rec_weight + r.f1_score*f1_weight)
+            /
+            (acc_weight+prec_weight+rec_weight+f1_weight + r.false_positive_rate*fpr_weight )
+        ) AS avg_performance_score
+	FROM model m JOIN training_run r
+	    ON m.model_id = r.model_id
+    GROUP BY m.model_id
+	ORDER BY avg_performance_score DESC
+	LIMIT num_models;
+$$ LANGUAGE SQL;
 
+CREATE OR REPLACE FUNCTION get_best_models (num_models INTEGER, mod_type TEXT,
+                            fpr_weight REAL default 1.0, acc_weight REAL default 1.0,
+                            prec_weight REAL default 0.0, rec_weight REAL default 0.0,
+                            f1_weight REAL default 1.0)
+RETURNS TABLE(model_id INTEGER, model_type TEXT, hyperparameters JSONB, performance_score NUMERIC)
+AS $$
+	SELECT m.model_id, m.model_type, m.hyperparameters,
+        AVG(
+            (r.accuracy*acc_weight + r.precision*prec_weight + r.recall*rec_weight + r.f1_score*f1_weight)
+            /
+            (acc_weight+prec_weight+rec_weight+f1_weight + r.false_positive_rate*fpr_weight )
+        ) AS avg_performance_score
+	FROM model m JOIN training_run r
+	    ON m.model_id = r.model_id
+	WHERE m.model_type = mod_type
+    GROUP BY m.model_id
+	ORDER BY avg_performance_score DESC
+	LIMIT num_models;
+$$ LANGUAGE SQL;
 
--- other potential functions
-/*
-CREATE FUNCTION get_best_datasets (num_datasets INTEGER, max_size INTEGER default 2147483647, max_complexity INTEGER default 2147483647) -- defaults are max type values
+CREATE OR REPLACE FUNCTION get_best_combinations (num_combos INTEGER,
+                                                    fpr_weight REAL default 1.0, acc_weight REAL default 1.0,
+                                                    prec_weight REAL default 0.0, rec_weight REAL default 0.0,
+                                                    f1_weight REAL default 1.0)
 RETURNS RECORD AS $$
-	SELECT d.dataset_id, d.dataset_source, r.quality_score
-	FROM dataset d, results r
-	WHERE d.dataset_id = r.dataset_id
-	AND d.row_count <= max_size
-	AND d.column_count <= max_complexity
-	ORDER BY r.quality_score
+	SELECT dataset_id, model_id,
+        AVG(
+            (accuracy*acc_weight + precision*prec_weight + recall*rec_weight + f1_score*f1_weight)
+            /
+            (acc_weight+prec_weight+rec_weight+f1_weight + false_positive_rate*fpr_weight )
+        ) AS avg_performance_score
+	FROM training_run
+	GROUP BY dataset_id, model_id
+    ORDER BY avg_performance_score DESC
+    LIMIT num_combos;
+$$ LANGUAGE SQL;
+
+
+-- currently unused functions
+CREATE OR REPLACE FUNCTION get_highest_quality_datasets (num_datasets INTEGER)
+RETURNS TABLE(dataset_id INTEGER, dataset_source TEXT, avg_performance_score NUMERIC)
+AS $$
+	SELECT d.dataset_id, d.dataset_source, v.quality_score
+	FROM dataset d JOIN dataset_validation v
+	    ON d.dataset_id = v.dataset_id
+	ORDER BY v.quality_score
 	LIMIT num_datasets;
 $$ LANGUAGE SQL;
 
-CREATE FUNCTION get_best_models (num_models INTEGER, model_type TEXT)
-RETURNS RECORD AS $$
-	SELECT m.model_id, m.model_type, r.quality_score
-	FROM model m, results r
-	WHERE m.model_id = r.model_id
-	AND m.model_type = $2
-	ORDER BY r.quality_score
-	LIMIT $1;
+CREATE OR REPLACE FUNCTION get_best_performing_datasets (num_datasets INTEGER,
+                            fpr_weight REAL default 1.0, acc_weight REAL default 1.0,
+                            prec_weight REAL default 0.0, rec_weight REAL default 0.0,
+                            f1_weight REAL default 1.0)
+RETURNS TABLE(dataset_id INTEGER, dataset_source TEXT, avg_performance_score NUMERIC)
+AS $$
+	SELECT d.dataset_id, d.dataset_source,
+        AVG(
+            (r.accuracy*acc_weight + r.precision*prec_weight + r.recall*rec_weight + r.f1_score*f1_weight)
+            /
+            (acc_weight+prec_weight+rec_weight+f1_weight + r.false_positive_rate*fpr_weight )
+        ) AS avg_performance_score
+	FROM dataset d JOIN training_run r
+	    ON d.dataset_id = r.dataset_id
+    GROUP BY d.dataset_id
+	ORDER BY avg_performance_score DESC
+	LIMIT num_datasets;
 $$ LANGUAGE SQL;
-
-CREATE FUNCTION get_best_combination ()
-RETURNS RECORD AS $$
-	SELECT dataset_id, model_id, AVERAGE(quality_score)
-	FROM results r
-	GROUP BY dataset_id, model_id
-$$ LANGUAGE SQL;
-*/

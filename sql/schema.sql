@@ -29,7 +29,8 @@ CREATE TABLE dataset_validation (
 
     CONSTRAINT fk_validation_dataset
         FOREIGN KEY (dataset_id)
-        REFERENCES dataset(dataset_id),
+        REFERENCES dataset(dataset_id)
+        ON DELETE CASCADE,
 
     CONSTRAINT valid_quality_score
         CHECK (quality_score >= 0 AND quality_score <= 100)
@@ -58,7 +59,8 @@ CREATE TABLE training_run (
 
     CONSTRAINT fk_run_dataset
         FOREIGN KEY (dataset_id)
-        REFERENCES dataset(dataset_id),
+        REFERENCES dataset(dataset_id)
+        ON DELETE CASCADE,
 
     CONSTRAINT valid_run_status
         CHECK (status IN ('pending', 'running', 'completed', 'failed')),
@@ -77,16 +79,3 @@ CREATE TABLE training_run (
             (f1_score IS NULL OR f1_score BETWEEN 0 AND 1)
         )
 );
-
--- Maybe some indexes to use 
--- CREATE INDEX idx_validation_dataset
---     ON dataset_validation(dataset_id);
-
--- CREATE INDEX idx_run_model
---     ON training_run(model_id);
-
--- CREATE INDEX idx_run_dataset
---     ON training_run(dataset_id);
-
--- CREATE INDEX idx_run_created_at
---     ON training_run(created_at);

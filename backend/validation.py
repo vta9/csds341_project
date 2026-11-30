@@ -171,11 +171,7 @@ def get_dataset_validations(dataset_id):
 
     with SessionLocal() as session:
         result = session.execute(
-            text(
-                "SELECT * FROM dataset_validation "
-                "WHERE dataset_id = :dataset_id "
-                "ORDER BY validated_at DESC, validation_id DESC"
-            ),
+            text( "SELECT * FROM get_dataset_validations(:dataset_id)" ),
             {"dataset_id": dataset_id}
         )
 

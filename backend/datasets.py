@@ -139,16 +139,6 @@ def delete_dataset(dataset_id):
         return False
 
     with SessionLocal.begin() as session:
-        # The schema has no ON DELETE CASCADE, so remove the child rows
-        # first, in the same transaction as the dataset delete.
-        session.execute(
-            text("DELETE FROM training_run WHERE dataset_id = :dataset_id"),
-            {"dataset_id": dataset_id}
-        )
-        session.execute(
-            text("DELETE FROM dataset_validation WHERE dataset_id = :dataset_id"),
-            {"dataset_id": dataset_id}
-        )
         session.execute(
             text("SELECT delete_dataset(:dataset_id)"),
             {"dataset_id": dataset_id}
