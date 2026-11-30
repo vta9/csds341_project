@@ -5,7 +5,7 @@ id INTEGER;
 BEGIN
 	IF NOT EXISTS( -- if no dataset at the given filepath
 		SELECT 1 FROM dataset 
-        WHERE file_path = $3
+        WHERE dataset.file_path = $3
 	) THEN
         INSERT INTO dataset -- add new dataset to database
             (dataset_name, dataset_source, file_path)
@@ -14,7 +14,7 @@ BEGIN
         RETURNING dataset_id INTO id;
 	ELSE
 		UPDATE dataset -- update dataset info for filepath
-        SET dataset_name = $1, source = $2
+        SET dataset_name = $1, dataset_source = $2
         WHERE file_path = $3
         RETURNING dataset_id INTO id;
 	END IF;
