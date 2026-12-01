@@ -180,7 +180,7 @@ AS $$
         AVG(
             (r.accuracy*acc_weight + r.precision*prec_weight + r.recall*rec_weight + r.f1_score*f1_weight)
             /
-            (acc_weight+prec_weight+rec_weight+f1_weight + r.false_positive_rate*fpr_weight )
+            (acc_weight+prec_weight+rec_weight+f1_weight + COALESCE(r.false_positive_rate, 0)*fpr_weight )
         ) AS avg_performance_score
 	FROM model m JOIN training_run r
 	    ON m.model_id = r.model_id
@@ -199,7 +199,7 @@ AS $$
         AVG(
             (r.accuracy*acc_weight + r.precision*prec_weight + r.recall*rec_weight + r.f1_score*f1_weight)
             /
-            (acc_weight+prec_weight+rec_weight+f1_weight + r.false_positive_rate*fpr_weight )
+            (acc_weight+prec_weight+rec_weight+f1_weight + COALESCE(r.false_positive_rate, 0)*fpr_weight )
         ) AS avg_performance_score
 	FROM model m JOIN training_run r
 	    ON m.model_id = r.model_id
@@ -209,19 +209,42 @@ AS $$
 	LIMIT num_models;
 $$ LANGUAGE SQL;
 
-CREATE OR REPLACE FUNCTION get_best_combinations (num_combos INTEGER,
-                                                    fpr_weight REAL default 1.0, acc_weight REAL default 1.0,
-                                                    prec_weight REAL default 0.0, rec_weight REAL default 0.0,
-                                                    f1_weight REAL default 1.0)
+CREATE OR REPLACE FUNCTION get_best_combinations (
+    num_combos INTEGER,
+    fpr_weight REAL DEFAULT 1.0,
+    acc_weight REAL DEFAULT 1.0,
+    prec_weight REAL DEFAULT 0.0,
+    rec_weight REAL DEFAULT 0.0,
+    f1_weight REAL DEFAULT 1.0
+)
 RETURNS RECORD AS $$
-	SELECT dataset_id, model_id,
+    SELECT
+        dataset_id,
+        model_id,
         AVG(
-            (accuracy*acc_weight + precision*prec_weight + recall*rec_weight + f1_score*f1_weight)
+            (
+                accuracy * acc_weight
+                + precision * prec_weight
+                + recall * rec_weight
+                + f1_score * f1_weight
+            )
             /
-            (acc_weight+prec_weight+rec_weight+f1_weight + false_positive_rate*fpr_weight )
+            NULLIF(
+                acc_weight
+                + prec_weight
+                + rec_weight
+                + f1_weight
+                + COALESCE(false_positive_rate, 0) * fpr_weight,
+                0
+            )
         ) AS avg_performance_score
-	FROM training_run
-	GROUP BY dataset_id, model_id
+    FROM training_run
+    WHERE status = 'completed'
+      AND accuracy IS NOT NULL
+      AND precision IS NOT NULL
+      AND recall IS NOT NULL
+      AND f1_score IS NOT NULL
+    GROUP BY dataset_id, model_id
     ORDER BY avg_performance_score DESC
     LIMIT num_combos;
 $$ LANGUAGE SQL;
@@ -238,21 +261,49 @@ AS $$
 	LIMIT num_datasets;
 $$ LANGUAGE SQL;
 
-CREATE OR REPLACE FUNCTION get_best_performing_datasets (num_datasets INTEGER,
-                            fpr_weight REAL default 1.0, acc_weight REAL default 1.0,
-                            prec_weight REAL default 0.0, rec_weight REAL default 0.0,
-                            f1_weight REAL default 1.0)
-RETURNS TABLE(dataset_id INTEGER, dataset_source TEXT, avg_performance_score NUMERIC)
+CREATE OR REPLACE FUNCTION get_best_performing_datasets (
+    num_datasets INTEGER,
+    fpr_weight REAL DEFAULT 1.0,
+    acc_weight REAL DEFAULT 1.0,
+    prec_weight REAL DEFAULT 0.0,
+    rec_weight REAL DEFAULT 0.0,
+    f1_weight REAL DEFAULT 1.0
+)
+RETURNS TABLE(
+    dataset_id INTEGER,
+    dataset_source TEXT,
+    avg_performance_score NUMERIC
+)
 AS $$
-	SELECT d.dataset_id, d.dataset_source,
+    SELECT
+        d.dataset_id,
+        d.dataset_source,
         AVG(
-            (r.accuracy*acc_weight + r.precision*prec_weight + r.recall*rec_weight + r.f1_score*f1_weight)
+            (
+                r.accuracy * acc_weight
+                + r.precision * prec_weight
+                + r.recall * rec_weight
+                + r.f1_score * f1_weight
+            )
             /
-            (acc_weight+prec_weight+rec_weight+f1_weight + r.false_positive_rate*fpr_weight )
+            NULLIF(
+                acc_weight
+                + prec_weight
+                + rec_weight
+                + f1_weight
+                + COALESCE(r.false_positive_rate, 0) * fpr_weight,
+                0
+            )
         ) AS avg_performance_score
-	FROM dataset d JOIN training_run r
-	    ON d.dataset_id = r.dataset_id
-    GROUP BY d.dataset_id
-	ORDER BY avg_performance_score DESC
-	LIMIT num_datasets;
+    FROM dataset d
+    JOIN training_run r
+        ON d.dataset_id = r.dataset_id
+    WHERE r.status = 'completed'
+      AND r.accuracy IS NOT NULL
+      AND r.precision IS NOT NULL
+      AND r.recall IS NOT NULL
+      AND r.f1_score IS NOT NULL
+    GROUP BY d.dataset_id, d.dataset_source
+    ORDER BY avg_performance_score DESC
+    LIMIT num_datasets;
 $$ LANGUAGE SQL;
