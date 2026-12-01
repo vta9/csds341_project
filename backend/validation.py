@@ -5,6 +5,7 @@ Dataset quality validation.
 
 import json
 
+import numpy as np
 import pandas as pd
 from sqlalchemy import text
 
@@ -84,14 +85,51 @@ def validate_dataset(dataset_id, target_column=None):
             )
 
     # Simple preliminary quality score
+    missing_penalty = 1.5 * missing_percentage
+    
+    duplicate_penalty = 1.0 * duplicate_percentage
+    
+    imbalance_penalty = 0
+    
+    if target_column is not None and class_distribution is not None:
+        non_missing_counts = (
+            df[target_column]
+            .dropna()
+            .value_counts()
+            .to_numpy(dtype = float)
+        )
+        
+        if len(non_missing_counts) <= 1:
+            imbalance_penalty = 30
+            
+        else:
+            probabilities = (
+                non_missing_counts / non_missing_counts.sum()
+            )
+            
+            entropy = -sum(
+                p * np.log2(p)
+                for p in probabilities
+                if p > 0
+            )
+            
+            max_entropy = np.log2(len(probabilities))
+            
+            normalized_entropy = entropy / max_entropy
+            
+            imbalance_penalty = (
+                30 * (1 - normalized_entropy)
+            )
+            
     quality_score = max(
         0,
         min(
             100,
             round(
                 100
-                - 0.5 * missing_percentage
-                - 0.5 * duplicate_percentage
+                - missing_penalty
+                -duplicate_penalty
+                -imbalance_penalty
             )
         )
     )

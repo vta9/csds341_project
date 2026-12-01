@@ -234,7 +234,7 @@ AS $$
 	SELECT d.dataset_id, d.dataset_source, v.quality_score
 	FROM dataset d JOIN dataset_validation v
 	    ON d.dataset_id = v.dataset_id
-	ORDER BY v.quality_score
+	ORDER BY v.quality_score DESC
 	LIMIT num_datasets;
 $$ LANGUAGE SQL;
 

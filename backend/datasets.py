@@ -18,6 +18,14 @@ _DATASET_COLUMNS = (
     "file_path text, added_at timestamp"
 )
 
+def _load_csv(path):
+    """
+    Load a CSV using the appropriate delimiter.
+    """
+    if path.name.lower() == "bank-full.csv":
+        return pd.read_csv(path, sep = ";")
+    
+    return pd.read_csv(path)
 
 def _to_stored_path(path):
     """
@@ -48,7 +56,7 @@ def add_dataset(name, file_path, source=None):
         raise ValueError("Only CSV files are currently supported.")
 
     # Check that the CSV can be read before registering it.
-    df = pd.read_csv(path)
+    df = _load_csv(path)
 
     if df.empty:
         raise ValueError("Cannot register an empty dataset.")
@@ -87,7 +95,7 @@ def get_dataset(dataset_id):
             f"Dataset file no longer exists: {path}"
         )
 
-    return pd.read_csv(path)
+    return _load_csv(path)
 
 
 def get_dataset_info(dataset_id):
