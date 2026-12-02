@@ -241,10 +241,6 @@ def get_best_combinations(
                 FROM get_best_combinations(
                     :num_combos, :fpr_weight, :acc_weight,
                     :prec_weight, :rec_weight, :f1_weight
-                ) AS t(
-                    dataset_id INTEGER,
-                    model_id INTEGER,
-                    avg_performance_score NUMERIC
                 )
             """),
             {

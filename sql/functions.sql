@@ -216,7 +216,7 @@ CREATE OR REPLACE FUNCTION get_best_combinations (
     rec_weight DOUBLE PRECISION DEFAULT 0.0,
     f1_weight DOUBLE PRECISION DEFAULT 1.0
 )
-RETURNS RECORD AS $$
+RETURNS TABLE(dataset_id INTEGER, model_id INTEGER, avg_performance_score DOUBLE PRECISION) AS $$
     SELECT
         dataset_id,
         model_id,

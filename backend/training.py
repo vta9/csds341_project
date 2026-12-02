@@ -248,6 +248,7 @@ def train_model(
                     "roc_auc": metrics["roc_auc"]
                 },
                 "target_column": target_column,
+                "confusion_matrix": metrics["confusion_matrix"],
                 "test_size": test_size,
                 "random_state": random_state,
                 "training_samples": int(len(X_train)),
@@ -256,6 +257,7 @@ def train_model(
         else:
             results = {
                 "target_column": target_column,
+                "confusion_matrix": metrics["confusion_matrix"],
                 "test_size": test_size,
                 "random_state": random_state,
                 "training_samples": int(len(X_train)),
