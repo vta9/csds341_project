@@ -23,8 +23,8 @@ from backend.database import SessionLocal
 # needs the column list spelled out when it is called in a FROM clause.
 _RUN_COLUMNS = (
     "run_id integer, model_id integer, dataset_id integer, status text, "
-    "false_positive_rate real, accuracy real, precision real, "
-    "recall real, f1_score real, results jsonb, run_at timestamp"
+    " accuracy double precision, precision double precision, "
+    "recall double precision, f1_score double precision, results jsonb, run_at timestamp"
 )
 
 

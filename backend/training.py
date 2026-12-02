@@ -239,28 +239,39 @@ def train_model(
 
         
         # Include training configuration in stored results
-        results = {
-            **metrics,
-            "target_column": target_column,
-            "test_size": test_size,
-            "random_state": random_state,
-            "positive_label": (
-                str(positive_label) if positive_label is not None else None),
-            "training_samples": int(len(X_train)),
-            "testing_samples": int(len(X_test))
-        }
+        
+        if len(classes) == 2:
+            results = {
+                "binary_metrics": {
+                    "positive_label": str(positive_label),
+                    "false_positive_rate": metrics["false_positive_rate"],
+                    "roc_auc": metrics["roc_auc"]
+                },
+                "target_column": target_column,
+                "test_size": test_size,
+                "random_state": random_state,
+                "training_samples": int(len(X_train)),
+                "testing_samples": int(len(X_test))
+            }
+        else:
+            results = {
+                "target_column": target_column,
+                "test_size": test_size,
+                "random_state": random_state,
+                "training_samples": int(len(X_train)),
+                "testing_samples": int(len(X_test))
+            }
 
         # Save evaluation results in PostgreSQL
         with SessionLocal.begin() as session:
             session.execute(
-                text("SELECT complete_training_run(:run_id, :accuracy, :precision, :recall, :f1_score, :fpr, :results)"),
+                text("SELECT complete_training_run(:run_id, :accuracy, :precision, :recall, :f1_score, :results)"),
                 {
                     "run_id": run_id,
                     "accuracy": metrics["accuracy"],
                     "precision": metrics["precision"],
                     "recall": metrics["recall"],
                     "f1_score": metrics["f1_score"],
-                    "fpr": metrics["false_positive_rate"],
                     "results": json.dumps(results)
                 }
             )

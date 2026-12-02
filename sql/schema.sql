@@ -50,11 +50,10 @@ CREATE TABLE training_run (
 
     status TEXT NOT NULL DEFAULT 'pending',
 
-    false_positive_rate REAL,
-    accuracy REAL,
-    precision REAL,
-    recall REAL,
-    f1_score REAL,
+    accuracy DOUBLE PRECISION,
+    precision DOUBLE PRECISION,
+    recall DOUBLE PRECISION,
+    f1_score DOUBLE PRECISION,
 
     results JSONB,
     run_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -73,9 +72,6 @@ CREATE TABLE training_run (
 
     CONSTRAINT valid_metrics
         CHECK (
-            (false_positive_rate IS NULL OR
-                false_positive_rate BETWEEN 0 AND 1)
-            AND
             (accuracy IS NULL OR accuracy BETWEEN 0 AND 1)
             AND
             (precision IS NULL OR precision BETWEEN 0 AND 1)

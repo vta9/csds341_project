@@ -114,8 +114,8 @@ RETURNS INTEGER AS $$
     RETURNING run_id;
 $$ LANGUAGE SQL;
 
-CREATE OR REPLACE FUNCTION complete_training_run(run_id INTEGER, acc REAL, prec REAL, rec REAL,
-                                        run_f1 REAL, fpr REAL, res JSON)
+CREATE OR REPLACE FUNCTION complete_training_run(run_id INTEGER, acc DOUBLE PRECISION, prec DOUBLE PRECISION, rec DOUBLE PRECISION,
+                                        run_f1 DOUBLE PRECISION, res JSON)
 RETURNS VOID AS $$ -- could also use a procedure, but that has additional implications
     UPDATE training_run
     SET
@@ -124,8 +124,7 @@ RETURNS VOID AS $$ -- could also use a procedure, but that has additional implic
         precision = $3,
         recall = $4,
         f1_score = $5,
-        false_positive_rate = $6,
-        results = CAST($7 AS JSONB)
+        results = CAST($6 AS JSONB)
     WHERE run_id = $1;
 $$ LANGUAGE SQL;
 
@@ -147,9 +146,9 @@ $$ LANGUAGE SQL;
 
 CREATE OR REPLACE FUNCTION get_training_runs(run_ids INTEGER[])
 RETURNS TABLE(run_id INTEGER, model_id INTEGER, model_type TEXT,
-                dataset_id INTEGER, status TEXT, acc REAL,
-                prec REAL, recall REAL, f1 REAL,
-                run_fpr REAL, run_at TIMESTAMP)
+                dataset_id INTEGER, status TEXT, acc DOUBLE PRECISION,
+                prec DOUBLE PRECISION, recall DOUBLE PRECISION, f1 DOUBLE PRECISION,
+                results JSONB, run_at TIMESTAMP)
 AS $$
     SELECT
         tr.run_id,
@@ -161,7 +160,7 @@ AS $$
         tr.precision,
         tr.recall,
         tr.f1_score,
-        tr.false_positive_rate,
+        tr.results,
         tr.run_at
     FROM training_run tr
     JOIN model m
@@ -171,16 +170,16 @@ AS $$
 $$ LANGUAGE SQL;
 
 CREATE OR REPLACE FUNCTION get_best_models (num_models INTEGER,
-                            fpr_weight REAL default 1.0, acc_weight REAL default 1.0,
-                            prec_weight REAL default 0.0, rec_weight REAL default 0.0,
-                            f1_weight REAL default 1.0)
+                            fpr_weight DOUBLE PRECISION default 1.0, acc_weight DOUBLE PRECISION default 1.0,
+                            prec_weight DOUBLE PRECISION default 0.0, rec_weight DOUBLE PRECISION default 0.0,
+                            f1_weight DOUBLE PRECISION default 1.0)
 RETURNS TABLE(model_id INTEGER, model_type TEXT, hyperparameters JSONB, performance_score NUMERIC)
 AS $$
 	SELECT m.model_id, m.model_type, m.hyperparameters,
         AVG(
             (r.accuracy*acc_weight + r.precision*prec_weight + r.recall*rec_weight + r.f1_score*f1_weight)
             /
-            (acc_weight+prec_weight+rec_weight+f1_weight + COALESCE(r.false_positive_rate, 0)*fpr_weight )
+            (acc_weight+prec_weight+rec_weight+f1_weight + COALESCE((r.results->'binary_metrics'->>'false_positive_rate')::DOUBLE PRECISION, 0)*fpr_weight )
         ) AS avg_performance_score
 	FROM model m JOIN training_run r
 	    ON m.model_id = r.model_id
@@ -190,16 +189,16 @@ AS $$
 $$ LANGUAGE SQL;
 
 CREATE OR REPLACE FUNCTION get_best_models (num_models INTEGER, mod_type TEXT,
-                            fpr_weight REAL default 1.0, acc_weight REAL default 1.0,
-                            prec_weight REAL default 0.0, rec_weight REAL default 0.0,
-                            f1_weight REAL default 1.0)
+                            fpr_weight DOUBLE PRECISION default 1.0, acc_weight DOUBLE PRECISION default 1.0,
+                            prec_weight DOUBLE PRECISION default 0.0, rec_weight DOUBLE PRECISION default 0.0,
+                            f1_weight DOUBLE PRECISION default 1.0)
 RETURNS TABLE(model_id INTEGER, model_type TEXT, hyperparameters JSONB, performance_score NUMERIC)
 AS $$
 	SELECT m.model_id, m.model_type, m.hyperparameters,
         AVG(
             (r.accuracy*acc_weight + r.precision*prec_weight + r.recall*rec_weight + r.f1_score*f1_weight)
             /
-            (acc_weight+prec_weight+rec_weight+f1_weight + COALESCE(r.false_positive_rate, 0)*fpr_weight )
+            (acc_weight+prec_weight+rec_weight+f1_weight + COALESCE((r.results->'binary_metrics'->>'false_positive_rate')::DOUBLE PRECISION, 0)*fpr_weight )
         ) AS avg_performance_score
 	FROM model m JOIN training_run r
 	    ON m.model_id = r.model_id
@@ -211,11 +210,11 @@ $$ LANGUAGE SQL;
 
 CREATE OR REPLACE FUNCTION get_best_combinations (
     num_combos INTEGER,
-    fpr_weight REAL DEFAULT 1.0,
-    acc_weight REAL DEFAULT 1.0,
-    prec_weight REAL DEFAULT 0.0,
-    rec_weight REAL DEFAULT 0.0,
-    f1_weight REAL DEFAULT 1.0
+    fpr_weight DOUBLE PRECISION DEFAULT 1.0,
+    acc_weight DOUBLE PRECISION DEFAULT 1.0,
+    prec_weight DOUBLE PRECISION DEFAULT 0.0,
+    rec_weight DOUBLE PRECISION DEFAULT 0.0,
+    f1_weight DOUBLE PRECISION DEFAULT 1.0
 )
 RETURNS RECORD AS $$
     SELECT
@@ -234,7 +233,7 @@ RETURNS RECORD AS $$
                 + prec_weight
                 + rec_weight
                 + f1_weight
-                + COALESCE(false_positive_rate, 0) * fpr_weight,
+                + COALESCE((results->'binary_metrics'->>'false_positive_rate')::DOUBLE PRECISION, 0) * fpr_weight,
                 0
             )
         ) AS avg_performance_score
@@ -263,11 +262,11 @@ $$ LANGUAGE SQL;
 
 CREATE OR REPLACE FUNCTION get_best_performing_datasets (
     num_datasets INTEGER,
-    fpr_weight REAL DEFAULT 1.0,
-    acc_weight REAL DEFAULT 1.0,
-    prec_weight REAL DEFAULT 0.0,
-    rec_weight REAL DEFAULT 0.0,
-    f1_weight REAL DEFAULT 1.0
+    fpr_weight DOUBLE PRECISION DEFAULT 1.0,
+    acc_weight DOUBLE PRECISION DEFAULT 1.0,
+    prec_weight DOUBLE PRECISION DEFAULT 0.0,
+    rec_weight DOUBLE PRECISION DEFAULT 0.0,
+    f1_weight DOUBLE PRECISION DEFAULT 1.0
 )
 RETURNS TABLE(
     dataset_id INTEGER,
@@ -291,7 +290,7 @@ AS $$
                 + prec_weight
                 + rec_weight
                 + f1_weight
-                + COALESCE(r.false_positive_rate, 0) * fpr_weight,
+                + COALESCE((r.results->'binary_metrics'->>'false_positive_rate')::DOUBLE PRECISION, 0) * fpr_weight,
                 0
             )
         ) AS avg_performance_score
