@@ -207,5 +207,6 @@ Evaluation will include:
 - Analyzing relationships between dataset quality and model performance.
 
 ## Team Contributions
-
-We'll fill this in later with our names and specific roles 
+Vincent Ave'Lallemant: Python Backend Development and Connection
+Joshua Kunnappilly: Postgres Schema and Function Setup
+Peyten Hargraves: Notebook UI and Database Indexing
