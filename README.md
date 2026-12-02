@@ -208,5 +208,7 @@ Evaluation will include:
 
 ## Team Contributions
 Vincent Ave'Lallemant: Python Backend Development and Connection
+
 Joshua Kunnappilly: Postgres Schema and Function Setup
+
 Peyten Hargraves: Notebook UI and Database Indexing
