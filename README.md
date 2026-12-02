@@ -1,4 +1,4 @@
-# Dataset and Model Quality Management System
+# AI Model & Dataset Management System
 
 ## Overview
 
@@ -23,14 +23,14 @@ The system uses PostgreSQL as its central data store, with a Python backend hand
 | Jupyter Notebook | User interface and system interaction |
 | Pandas | Dataset processing and manipulation |
 | Scikit-learn | Model training and evaluation |
-| SQLAlchemy / psycopg | PostgreSQL connectivity |
+| SQLAlchemy | PostgreSQL connectivity |
 
 ## Project Structure
 
 ```text
 project/
 │
-├── notebook.ipynb
+├── demo.ipynb
 │
 ├── backend/
 │   ├── database.py
@@ -50,7 +50,7 @@ project/
 
 ### Directory and File Descriptions
 
-**`notebook.ipynb`**
+**`demo.ipynb`**
 
 The primary user interface. Provides an interactive environment for adding datasets, performing validation, training models, and viewing evaluation results.
 
