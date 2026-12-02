@@ -80,4 +80,6 @@ CREATE TABLE training_run (
             AND
             (f1_score IS NULL OR f1_score BETWEEN 0 AND 1)
         )
+
+    PARTITION BY HASH (dataset_id, model_id)
 );
