@@ -44,6 +44,8 @@ project/
 │
 ├── sql/
 │   └── schema.sql
+│   └── indexes.sql
+│   └── functions.sql
 │
 └── requirements.txt
 ```
@@ -70,7 +72,15 @@ Stores uploaded dataset files. Dataset metadata and associated validation result
 
 **`sql/schema.sql`**
 
-Contains the SQL statements required to initialize the PostgreSQL database, including table definitions, constraints, and indexes.
+Contains the SQL statements required to initialize the PostgreSQL database. 
+
+**`sql/indexes.sql`**
+
+Contains the SQL index statements required to initialize the PostgreSQL database. 
+
+**`sql/functions.sql`**
+
+Contains the key 5-10 SQL queries to initialize the PostgreSQL database.
 
 **`requirements.txt`**
 
