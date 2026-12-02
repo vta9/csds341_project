@@ -60,7 +60,8 @@ CREATE TABLE training_run (
 
     CONSTRAINT fk_run_model
         FOREIGN KEY (model_id)
-        REFERENCES model(model_id),
+        REFERENCES model(model_id)
+        ON DELETE CASCADE,
 
     CONSTRAINT fk_run_dataset
         FOREIGN KEY (dataset_id)
@@ -80,6 +81,4 @@ CREATE TABLE training_run (
             AND
             (f1_score IS NULL OR f1_score BETWEEN 0 AND 1)
         )
-
-    PARTITION BY HASH (dataset_id, model_id)
 );
