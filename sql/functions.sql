@@ -248,8 +248,6 @@ RETURNS TABLE(dataset_id INTEGER, model_id INTEGER, avg_performance_score DOUBLE
     LIMIT num_combos;
 $$ LANGUAGE SQL;
 
-
--- currently unused functions
 CREATE OR REPLACE FUNCTION get_highest_quality_datasets (num_datasets INTEGER)
 RETURNS TABLE(dataset_id INTEGER, dataset_source TEXT, avg_performance_score NUMERIC)
 AS $$
