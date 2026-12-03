@@ -4,6 +4,10 @@
 CREATE INDEX idx_validation_dataset
     ON dataset_validation(dataset_id);
 
+-- Datasets by quality score, to support get_best_perfomring_datasets
+CREATE INDEX idx_validation_quality
+ON dataset_validation (quality_score DESC);
+
 --Retrieve datasets in chronological order
 /*
 CREATE INDEX idx_dataset_added_at
