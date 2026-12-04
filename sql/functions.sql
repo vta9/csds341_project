@@ -104,7 +104,6 @@ BEGIN
 	*/
 END; $$ LANGUAGE PLPGSQL;
 
--- not sure this needs to exist? Could just update once at the end, not sure when we care it's running?
 CREATE OR REPLACE FUNCTION begin_training_run(model_id INTEGER, dataset_id INTEGER)
 RETURNS INTEGER AS $$
     INSERT INTO training_run

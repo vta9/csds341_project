@@ -42,7 +42,7 @@ CREATE INDEX idx_run_model_date
 */
 
 --Retrieve training runs with a particular status
-/* Highly Unselective (almost all will be complete, and that's are usual query)
+/* Highly Unselective (almost all will be complete, and that's the usual query)
 CREATE INDEX idx_run_status
     ON training_run(status);
 */

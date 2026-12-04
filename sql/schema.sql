@@ -1,6 +1,3 @@
--- This is just a kinda updated schema that makes it so postgre automatically 
--- makes a id for each entry & adds on a bit to what we had before. 
-
 -- Dataset metadata
 CREATE TABLE dataset (
     dataset_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
