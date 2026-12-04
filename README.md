@@ -100,12 +100,12 @@ python -m venv venv
 
 Activate the environment:
 
-Windows:
+**Windows:**
 ```bash
 venv\Scripts\activate
 ```
 
-Linux / macOS:
+**Linux / macOS:**
 ```bash
 source venv/bin/activate
 ```
@@ -118,17 +118,23 @@ pip install -r requirements.txt
 
 ### 4. Configure PostgreSQL
 
-Ensure PostgreSQL is installed and running.
-
-Create a database for the project:
+Ensure PostgreSQL is installed and running. Create a database for the project:
 
 ```bash
 createdb -h localhost -p 5432 -U your_username ml_quality_db
 ```
 
-Configure the database connection parameters in your own `.env` file. Make a copy of the env-example. 
+Create a `.env` file in the project root by copying `env-example`:
 
-Example configuration:
+```bash
+# Windows
+copy env-example .env
+
+# Linux / macOS
+cp env-example .env
+```
+
+Configure the database connection parameters in `.env`:
 
 ```text
 DB_HOST=localhost
@@ -140,13 +146,26 @@ DB_PASSWORD=your_password
 
 ### 5. Initialize the Database
 
-Execute the SQL initialization script:
+Execute the SQL initialization scripts:
 
 ```bash
-psql -U your_username -d ml_quality_db -f sql/schema.sql -f sql/indexes.sql -f sql/functions.sql -f sql/assign_role.sql
+psql -U your_username -d ml_quality_db \
+  -f sql/schema.sql \
+  -f sql/indexes.sql \
+  -f sql/functions.sql
 ```
 
-This creates the tables, relationships, constraints, and indexes required by the application.
+This creates the tables, relationships, constraints, indexes, and SQL functions required by the application.
+
+If applicable, execute any additional role or permission configuration scripts required by your PostgreSQL setup.
+
+**Optional: Generate Synthetic Evaluation Data**
+
+To populate the database with synthetic records for the performance evaluation:
+
+```bash
+psql -U your_username -d ml_quality_db -f sql/synth_data.sql
+```
 
 ### 6. Launch the Application
 
@@ -156,8 +175,7 @@ Start Jupyter Notebook:
 jupyter notebook
 ```
 
-Open `notebook.ipynb` and execute its cells to interact with the system.
-
+Open `demo.ipynb` and execute its cells to interact with the system.
 ### 1. Add a Dataset
  
 `add_dataset(name, file_path, source=None)` records the dataset's name, source and relative file path. Adding a path that is already registered updates that record instead of creating a duplicate.
