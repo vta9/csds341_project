@@ -155,7 +155,8 @@ Execute the SQL initialization scripts:
 psql -U your_username -d ml_quality_db \
   -f sql/schema.sql \
   -f sql/indexes.sql \
-  -f sql/functions.sql
+  -f sql/functions.sql \
+  -f sql/assign_role.sql
 ```
 
 This creates the tables, relationships, constraints, indexes, and SQL functions required by the application.
