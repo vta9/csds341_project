@@ -47,6 +47,7 @@ project/
 │   └── indexes.sql
 │   └── functions.sql
 │   └── synth_data.sql
+│   └── assign_role.sql
 │
 └── requirements.txt
 ```
@@ -80,6 +81,8 @@ Stores uploaded dataset files. Dataset metadata and associated validation result
 **`sql/functions.sql`**: the stored SQL functions the backend calls: dataset and validation add/get/delete, model and training-run recording, and the ranking queries.
 
 **`sql/synth_data.sql`**: synthetic generation of data (see Evaluation).
+
+**sql/assign_role.sql:** Configures database permissions and creates the `base_user` role. It grants access to the public schema and its tables while restricting UPDATE permissions on the model table to preserve model configuration immutability.
  
 **`requirements.txt`**: Python dependencies (SQLAlchemy, psycopg2-binary, python-dotenv, pandas, numpy, scikit-learn, jupyter).
 
